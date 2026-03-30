@@ -1,3 +1,21 @@
+/*
+ * Copyright (C) 2017 Genymobile
+ * Copyright (C) 2026 GnirehtetFast contributors
+ *
+ * Modified for the GnirehtetFast fork.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package com.genymobile.gnirehtet;
 
 import android.app.Activity;
@@ -23,6 +41,7 @@ public class GnirehtetActivity extends Activity {
 
     public static final String EXTRA_DNS_SERVERS = "dnsServers";
     public static final String EXTRA_ROUTES = "routes";
+    public static final String EXTRA_UDP_STATS = "udpStats";
 
     private static final int VPN_REQUEST_CODE = 0;
 
@@ -59,7 +78,8 @@ public class GnirehtetActivity extends Activity {
         if (routes == null) {
             routes = new String[0];
         }
-        return new VpnConfiguration(Net.toInetAddresses(dnsServers), Net.toCIDRs(routes));
+        boolean udpStatsEnabled = intent.getBooleanExtra(EXTRA_UDP_STATS, false);
+        return new VpnConfiguration(Net.toInetAddresses(dnsServers), Net.toCIDRs(routes), udpStatsEnabled);
     }
 
     private boolean startGnirehtet(VpnConfiguration config) {

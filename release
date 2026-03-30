@@ -1,45 +1,102 @@
 #!/bin/bash
-# Make a gnirehtet release.
+# Modified for the GnirehtetFast fork.
+# Original work Copyright (C) 2017 Genymobile.
+# Additional modifications Copyright (C) 2026 GnirehtetFast contributors.
 #
-# Put your keystore properties into ~/.gradle/gradle.properties
-# (check app/build.gradle)
+# Make a portable GnirehtetFast release.
+# The portable archive includes the launcher, APK, standalone relay, and JNA.
+# It must not contain WinDivert, a Java runtime, or platform-tools.
+# Users obtain those dependencies separately from their official sources.
 
 set -e # fail on error
 
 GRADLE=${GRADLE:-./gradlew} # set value ./gradlew if not set
 DIST=dist
-TARGET_DIR_JAVA=gnirehtet-java
-TARGET_DIR_RUST_LINUX=gnirehtet-rust-linux64
-TARGET_DIR_RUST_WIN=gnirehtet-rust-win64
+TARGET_DIR_PORTABLE=GnirehtetFast-portable
 
 version=$(git describe --tags --always)
-TARGET_JAVA="$TARGET_DIR_JAVA-$version".zip
-TARGET_RUST_LINUX="$TARGET_DIR_RUST_LINUX-$version".zip
-TARGET_RUST_WIN="$TARGET_DIR_RUST_WIN-$version".zip
+TARGET_PORTABLE="$TARGET_DIR_PORTABLE-$version".zip
 
-"$GRADLE" checkAll releaseAll releaseRustWindows
+if [ -z "$JAVA_HOME" ] || [ ! -x "$JAVA_HOME/bin/java" ]; then
+    for candidate in "./Java" "./JDK"
+    do
+        if [ -x "$candidate/bin/java" ]; then
+            JAVA_HOME=$(cd "$candidate" && pwd)
+            export JAVA_HOME
+            PATH="$JAVA_HOME/bin:$PATH"
+            export PATH
+            break
+        fi
+    done
+fi
+
+"$GRADLE" checkAll releaseAll
+powershell.exe -ExecutionPolicy Bypass -File ./build-relay-java.ps1
 
 rm -rf "$DIST"
 
-for dir in "$TARGET_DIR_JAVA" "$TARGET_DIR_RUST_LINUX" "$TARGET_DIR_RUST_WIN"
-do
-    mkdir -p "$DIST/$dir"
-    cp app/build/outputs/apk/release/gnirehtet-release.apk "$DIST/$dir"/gnirehtet.apk
-done
+TARGET_ROOT="$DIST/$TARGET_DIR_PORTABLE"
+TARGET_STANDALONE="$TARGET_ROOT/relay-java/build/standalone"
+TARGET_STANDALONE_LIB="$TARGET_STANDALONE/lib"
+TARGET_LICENSES="$TARGET_ROOT/licenses"
 
-cp relay-java/build/libs/gnirehtet.jar \
-   relay-java/scripts/gnirehtet \
-   relay-java/scripts/gnirehtet.cmd \
-   relay-java/scripts/gnirehtet-run.cmd \
-   "$DIST/$TARGET_DIR_JAVA"/
-cp relay-rust/target/release/gnirehtet "$DIST/$TARGET_DIR_RUST_LINUX"/
-strip "$DIST/$TARGET_DIR_RUST_LINUX"/gnirehtet  # remove symbols for smaller binary
-cp relay-rust/target/x86_64-pc-windows-gnu/release/gnirehtet.exe \
-   relay-rust/scripts/gnirehtet-run.cmd \
-   "$DIST/$TARGET_DIR_RUST_WIN"/
+mkdir -p "$TARGET_ROOT" \
+         "$TARGET_STANDALONE_LIB" \
+         "$TARGET_LICENSES" \
+         "$TARGET_ROOT/platform-tools" \
+         "$TARGET_ROOT/WinDivert" \
+         "$TARGET_ROOT/Java"
+
+apk_path=$(find app/build/outputs/apk/release -name '*-release.apk' | head -n 1)
+if [ -z "$apk_path" ]; then
+    echo "Release APK not found under app/build/outputs/apk/release" >&2
+    exit 1
+fi
+
+cp "$apk_path" "$TARGET_ROOT"/GnirehtetFast.apk
+cp relay-java/build/standalone/GnirehtetFast.jar "$TARGET_STANDALONE"/
+cp relay-java/build/standalone/lib/jna-5.13.0.jar "$TARGET_STANDALONE_LIB"/
+cp Run-GnirehtetFast.cmd \
+   GnirehtetFast.ps1 \
+   LICENSE \
+   NOTICE \
+   THIRD_PARTY_LICENSES.txt \
+   README.md \
+   "$TARGET_ROOT"/
+
+cat > "$TARGET_ROOT/platform-tools/PUT-PLATFORM-TOOLS-HERE.txt" <<'EOF'
+Download Android SDK Platform-Tools from the official source and extract the
+files directly into this directory.
+Expected example: platform-tools/adb.exe
+EOF
+
+cat > "$TARGET_ROOT/WinDivert/PUT-WINDIVERT-HERE.txt" <<'EOF'
+Download WinDivert from the official source and extract the required files
+directly into this directory.
+Expected examples: WinDivert/WinDivert.dll and WinDivert/WinDivert64.sys,
+or extract the official x64 directory under WinDivert/.
+EOF
+
+cat > "$TARGET_ROOT/Java/PUT-JRE-OR-JDK-HERE.txt" <<'EOF'
+Extract a JRE or JDK directly into this directory.
+Expected example: Java/bin/java.exe
+EOF
+
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "\
+Add-Type -AssemblyName System.IO.Compression.FileSystem; \
+\$jar = (Resolve-Path 'relay-java/build/standalone/lib/jna-5.13.0.jar').Path; \
+\$licenseDir = (Resolve-Path '$TARGET_LICENSES').Path; \
+\$dest = Join-Path \$licenseDir 'JNA-AL2.0.txt'; \
+\$archive = [System.IO.Compression.ZipFile]::OpenRead(\$jar); \
+try { \
+    \$entry = \$archive.GetEntry('META-INF/AL2.0'); \
+    if (-not \$entry) { throw 'JNA Apache License entry META-INF/AL2.0 not found in jna-5.13.0.jar.' } \
+    \$reader = New-Object System.IO.StreamReader(\$entry.Open()); \
+    try { [System.IO.File]::WriteAllText(\$dest, \$reader.ReadToEnd()) } finally { \$reader.Dispose() } \
+} finally { \
+    \$archive.Dispose() \
+}"
 
 cd "$DIST"
-zip -r "$TARGET_JAVA" "$TARGET_DIR_JAVA"
-zip -r "$TARGET_RUST_LINUX" "$TARGET_DIR_RUST_LINUX"
-zip -r "$TARGET_RUST_WIN" "$TARGET_DIR_RUST_WIN"
-sha256sum "$TARGET_JAVA" "$TARGET_RUST_LINUX" "$TARGET_RUST_WIN" > SHA256SUMS.txt
+zip -r "$TARGET_PORTABLE" "$TARGET_DIR_PORTABLE"
+sha256sum "$TARGET_PORTABLE" > SHA256SUMS.txt

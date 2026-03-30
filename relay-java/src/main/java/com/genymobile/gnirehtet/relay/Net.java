@@ -1,5 +1,8 @@
 /*
  * Copyright (C) 2017 Genymobile
+ * Copyright (C) 2026 GnirehtetFast contributors
+ *
+ * Modified for the GnirehtetFast fork.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -47,6 +50,14 @@ public final class Net {
         } catch (UnknownHostException e) {
             throw new IllegalArgumentException(e);
         }
+    }
+
+    public static int toInt(InetAddress inetAddress) {
+        byte[] raw = inetAddress.getAddress();
+        if (raw.length != 4) {
+            throw new IllegalArgumentException("Only IPv4 addresses are supported");
+        }
+        return (raw[0] & 0xff) << 24 | (raw[1] & 0xff) << 16 | (raw[2] & 0xff) << 8 | (raw[3] & 0xff);
     }
 
     @SuppressWarnings("checkstyle:MagicNumber")

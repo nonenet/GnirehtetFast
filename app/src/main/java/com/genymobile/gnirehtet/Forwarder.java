@@ -1,5 +1,8 @@
 /*
  * Copyright (C) 2017 Genymobile
+ * Copyright (C) 2026 GnirehtetFast contributors
+ *
+ * Modified for the GnirehtetFast fork.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +30,7 @@ import java.io.InterruptedIOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
+import java.nio.ByteBuffer;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -44,13 +48,15 @@ public class Forwarder {
 
     private final FileDescriptor vpnFileDescriptor;
     private final PersistentRelayTunnel tunnel;
+    private final UdpStatsLogger udpStatsLogger;
 
     private Future<?> deviceToTunnelFuture;
     private Future<?> tunnelToDeviceFuture;
 
-    public Forwarder(VpnService vpnService, FileDescriptor vpnFileDescriptor, RelayTunnelListener listener) {
+    public Forwarder(VpnService vpnService, FileDescriptor vpnFileDescriptor, RelayTunnelListener listener, boolean udpStatsEnabled) {
         this.vpnFileDescriptor = vpnFileDescriptor;
         tunnel = new PersistentRelayTunnel(vpnService, listener);
+        udpStatsLogger = UdpStatsLogger.create(udpStatsEnabled);
     }
 
     public void forward() {
@@ -85,6 +91,7 @@ public class Forwarder {
         tunnelToDeviceFuture.cancel(true);
         deviceToTunnelFuture.cancel(true);
         wakeUpReadWorkaround();
+        udpStatsLogger.logTotals("stop");
     }
 
     @SuppressWarnings("checkstyle:MagicNumber")
@@ -92,25 +99,33 @@ public class Forwarder {
         Log.d(TAG, "Device to tunnel forwarding started");
         FileInputStream vpnInput = new FileInputStream(vpnFileDescriptor);
         byte[] buffer = new byte[BUFSIZE];
-        while (true) {
-            // blocking read
-            int r = vpnInput.read(buffer);
-            if (r == -1) {
-                Log.d(TAG, "VPN closed");
-                break;
-            }
-            if (r > 0) {
-                int version = buffer[0] >> 4;
-                if (version == 4) {
-                    // blocking send
-                    tunnel.send(buffer, r);
-                } else {
-                    // see <https://github.com/Genymobile/gnirehtet/issues/69>
-                    Log.w(TAG, "Unexpected packet IP version: " + version);
+        try {
+            while (true) {
+                // blocking read
+                int r = vpnInput.read(buffer);
+                if (r == -1) {
+                    Log.d(TAG, "VPN closed");
+                    break;
                 }
-            } else {
-                Log.d(TAG, "Empty read");
+                if (r > 0) {
+                    int version = buffer[0] >> 4;
+                    if (version == 4) {
+                        int protocol = IPPacketOutputStream.readPacketProtocol(ByteBuffer.wrap(buffer, 0, r));
+                        udpStatsLogger.recordDeviceToTunnelPacket(protocol, r);
+                        long startNs = System.nanoTime();
+                        // blocking send
+                        tunnel.send(buffer, r);
+                        udpStatsLogger.recordTunnelSend(protocol, r, System.nanoTime() - startNs);
+                    } else {
+                        // see <https://github.com/Genymobile/gnirehtet/issues/69>
+                        Log.w(TAG, "Unexpected packet IP version: " + version);
+                    }
+                } else {
+                    Log.d(TAG, "Empty read");
+                }
             }
+        } finally {
+            udpStatsLogger.logTotals("device_to_tunnel_stopped");
         }
         Log.d(TAG, "Device to tunnel forwarding stopped");
     }
@@ -118,22 +133,28 @@ public class Forwarder {
     private void forwardTunnelToDevice(Tunnel tunnel) throws IOException {
         Log.d(TAG, "Tunnel to device forwarding started");
         FileOutputStream vpnOutput = new FileOutputStream(vpnFileDescriptor);
-        IPPacketOutputStream packetOutputStream = new IPPacketOutputStream(vpnOutput);
+        IPPacketOutputStream packetOutputStream = new IPPacketOutputStream(vpnOutput, udpStatsLogger.createPacketObserver());
 
         byte[] buffer = new byte[BUFSIZE];
-        while (true) {
-            // blocking receive
-            int w = tunnel.receive(buffer);
-            if (w == -1) {
-                Log.d(TAG, "Tunnel closed");
-                break;
+        try {
+            while (true) {
+                // blocking receive
+                long receiveStartNs = System.nanoTime();
+                int w = tunnel.receive(buffer);
+                udpStatsLogger.recordTunnelReceive(w, System.nanoTime() - receiveStartNs);
+                if (w == -1) {
+                    Log.d(TAG, "Tunnel closed");
+                    break;
+                }
+                if (w > 0) {
+                    // blocking write
+                    packetOutputStream.write(buffer, 0, w);
+                } else {
+                    Log.d(TAG, "Empty write");
+                }
             }
-            if (w > 0) {
-                // blocking write
-                packetOutputStream.write(buffer, 0, w);
-            } else {
-                Log.d(TAG, "Empty write");
-            }
+        } finally {
+            udpStatsLogger.logTotals("tunnel_to_device_stopped");
         }
         Log.d(TAG, "Tunnel to device forwarding stopped");
     }

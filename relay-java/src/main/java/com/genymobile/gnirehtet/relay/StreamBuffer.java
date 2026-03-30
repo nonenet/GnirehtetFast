@@ -1,5 +1,8 @@
 /*
  * Copyright (C) 2017 Genymobile
+ * Copyright (C) 2026 GnirehtetFast contributors
+ *
+ * Modified for the GnirehtetFast fork.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -59,8 +62,15 @@ public class StreamBuffer {
     }
 
     public int writeTo(WritableByteChannel channel) throws IOException {
+        return writeTo(channel, capacity());
+    }
+
+    public int writeTo(WritableByteChannel channel, int maxBytes) throws IOException {
+        if (maxBytes <= 0) {
+            return 0;
+        }
         if (head > tail) {
-            wrapper.limit(head).position(tail);
+            wrapper.limit(Math.min(head, tail + maxBytes)).position(tail);
             int w = channel.write(wrapper);
             tail = wrapper.position();
             optimize();
@@ -68,7 +78,7 @@ public class StreamBuffer {
         }
 
         if (head < tail) {
-            wrapper.limit(data.length).position(tail);
+            wrapper.limit(Math.min(data.length, tail + maxBytes)).position(tail);
             int w = channel.write(wrapper);
             tail = wrapper.position() % data.length;
             optimize();

@@ -1,5 +1,8 @@
 /*
  * Copyright (C) 2017 Genymobile
+ * Copyright (C) 2026 GnirehtetFast contributors
+ *
+ * Modified for the GnirehtetFast fork.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -204,7 +207,7 @@ public class AdbMonitor {
     private static boolean startAdbDaemon() {
         Log.i(TAG, "Restarting adb deamon");
         try {
-            Process process = new ProcessBuilder("adb", "start-server")
+            Process process = new ProcessBuilder(AdbResolver.resolveAdbExecutable(), "start-server")
                     .redirectOutput(ProcessBuilder.Redirect.INHERIT)
                     .redirectError(ProcessBuilder.Redirect.INHERIT).start();
             int exitCode = process.waitFor();
@@ -213,7 +216,7 @@ public class AdbMonitor {
                 return false;
             }
             return true;
-        } catch (InterruptedException | IOException e) {
+        } catch (InterruptedException | IOException | RuntimeException e) {
             Log.e(TAG, "Could not restart adb daemon", e);
             return false;
         }

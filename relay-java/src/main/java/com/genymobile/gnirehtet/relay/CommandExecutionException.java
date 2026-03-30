@@ -1,5 +1,8 @@
 /*
  * Copyright (C) 2017 Genymobile
+ * Copyright (C) 2026 GnirehtetFast contributors
+ *
+ * Modified for the GnirehtetFast fork.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,15 +25,25 @@ public class CommandExecutionException extends Exception {
 
     private List<String> command;
     private int exitCode;
+    private String commandOutput;
 
     public CommandExecutionException(List<String> command, int exitCode) {
-        super(createMessage(command, exitCode));
-        this.command = command;
-        this.exitCode = exitCode;
+        this(command, exitCode, null);
     }
 
-    private static String createMessage(List<String> command, int exitCode) {
-        return "Command " + command + " returned with value " + exitCode;
+    public CommandExecutionException(List<String> command, int exitCode, String commandOutput) {
+        super(createMessage(command, exitCode, commandOutput));
+        this.command = command;
+        this.exitCode = exitCode;
+        this.commandOutput = commandOutput;
+    }
+
+    private static String createMessage(List<String> command, int exitCode, String commandOutput) {
+        StringBuilder builder = new StringBuilder("Command ").append(command).append(" returned with value ").append(exitCode);
+        if (commandOutput != null && !commandOutput.trim().isEmpty()) {
+            builder.append(": ").append(commandOutput.trim());
+        }
+        return builder.toString();
     }
 
     public int getExitCode() {
@@ -39,5 +52,9 @@ public class CommandExecutionException extends Exception {
 
     public List<String> getCommand() {
         return command;
+    }
+
+    public String getCommandOutput() {
+        return commandOutput;
     }
 }

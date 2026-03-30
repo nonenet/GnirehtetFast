@@ -1,0 +1,49 @@
+Third-party software notices for GnirehtetFast
+==============================================
+
+This repository is distributed under the Apache License, Version 2.0.
+Some referenced components are third-party software with their own licenses.
+
+1. gnirehtet upstream
+   Project: https://github.com/Genymobile/gnirehtet
+   Copyright (C) 2017 Genymobile
+   License: Apache License, Version 2.0
+   Status in this repository: source code is modified and redistributed under
+   the Apache-2.0 terms that apply to upstream gnirehtet and this fork.
+
+2. Java Native Access (JNA)
+   Project: https://github.com/java-native-access/jna
+   Version redistributed by this fork: 5.13.0
+   License: dual-licensed under Apache License, Version 2.0 or LGPL-2.1-or-later
+   License selected for this fork's redistribution: Apache License, Version 2.0
+   Status in this repository: not included in the source repository. The
+   portable release zip redistributes `relay-java/build/standalone/lib/jna-5.13.0.jar`
+   as part of the standalone relay runtime, together with
+   `licenses/JNA-AL2.0.txt` extracted from the JNA jar.
+
+3. WinDivert
+   Project: https://github.com/basil00/WinDivert
+   License selected for this fork: GNU Lesser General Public License v3.0
+   Alternate upstream license: GNU General Public License v2.0
+   Status in this repository: not included in the source repository or the
+   portable release zip. Users must download WinDivert themselves and place it
+   in a local WinDivert/ directory or another configured path.
+
+4. Eclipse Temurin / OpenJDK
+   Project: https://adoptium.net/
+   License: GPL-2.0 WITH Classpath-exception-2.0
+   Status in this repository: not included in the source repository or the
+   portable release zip. Users must download and install or unpack a Java
+   runtime themselves. Running the launcher can use a JRE or JDK, while
+   Gradle builds and standalone relay rebuilds require a full JDK. The default
+   repository-local path is `Java/`.
+
+5. Android SDK Platform-Tools
+   Project: https://developer.android.com/tools/releases/platform-tools
+   License: Android SDK license terms provided by Google for the Android SDK
+   and Platform-Tools downloads
+   Status in this repository: not included in the source repository or the
+   portable release zip. Users must download platform-tools themselves and place
+   adb.exe under the repository-local platform-tools/ directory, or rely on adb
+   from PATH. Review the license terms that accompany the official download
+   before redistributing Platform-Tools separately.

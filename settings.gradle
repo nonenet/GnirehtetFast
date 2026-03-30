@@ -1,1 +1,5 @@
-include ':app', ':relay-java', ':relay-rust'
+// Modified for the GnirehtetFast fork.
+// Original work Copyright (C) 2017 Genymobile.
+// Additional modifications Copyright (C) 2026 GnirehtetFast contributors.
+
+include ':app', ':relay-java'

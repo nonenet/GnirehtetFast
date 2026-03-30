@@ -1,5 +1,8 @@
 /*
  * Copyright (C) 2017 Genymobile
+ * Copyright (C) 2026 GnirehtetFast contributors
+ *
+ * Modified for the GnirehtetFast fork.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -52,6 +55,7 @@ public class GnirehtetService extends VpnService {
 
     private ParcelFileDescriptor vpnInterface = null;
     private Forwarder forwarder;
+    private boolean udpStatsEnabled;
 
     public static void start(Context context, VpnConfiguration config) {
         Intent intent = new Intent(context, GnirehtetService.class);
@@ -105,6 +109,7 @@ public class GnirehtetService extends VpnService {
     private void startVpn(VpnConfiguration config) {
         notifier.start();
         if (setupVpn(config)) {
+            udpStatsEnabled = config.isUdpStatsEnabled();
             startForwarding();
         }
     }
@@ -180,7 +185,7 @@ public class GnirehtetService extends VpnService {
     }
 
     private void startForwarding() {
-        forwarder = new Forwarder(this, vpnInterface.getFileDescriptor(), new RelayTunnelListener(handler));
+        forwarder = new Forwarder(this, vpnInterface.getFileDescriptor(), new RelayTunnelListener(handler), udpStatsEnabled);
         forwarder.forward();
     }
 
@@ -197,6 +202,7 @@ public class GnirehtetService extends VpnService {
             forwarder = null;
             vpnInterface.close();
             vpnInterface = null;
+            udpStatsEnabled = false;
         } catch (IOException e) {
             Log.w(TAG, "Cannot close VPN file descriptor", e);
         }

@@ -1,274 +1,257 @@
-# Gnirehtet (v2.5.1)
+# GnirehtetFast
 
-This project provides **reverse tethering** over `adb` for Android: it
-allows devices to use the internet connection of the computer they are plugged
-on. It does not require any _root_ access (neither on the device nor on the
-computer). It works on _GNU/Linux_, _Windows_ and _Mac OS_.
+GnirehtetFast is an unofficial modified version of Genymobile's Gnirehtet for
+reverse tethering Android devices over `adb`. It keeps the Android VPN client
+and the Java relay. This project is not affiliated with, endorsed by, or maintained by
+Genymobile.
 
-Currently, it relays [TCP] and [UDP] over [IPv4] traffic, but it does not
-support [IPv6] (yet?).
+This fork supports Windows hosts only.
 
-[TCP]: https://en.wikipedia.org/wiki/Transmission_Control_Protocol
-[UDP]: https://fr.wikipedia.org/wiki/User_Datagram_Protocol
-[IPv4]: https://en.wikipedia.org/wiki/IPv4
-[IPv6]: https://en.wikipedia.org/wiki/IPv6
+In my own current Windows host + Android device tests, this fork has
+reached
+- about `450 Mbit/s` TCP receive throughput with `iperf3`
+- about `160 Mbit/s` UDP receive throughput with `iperf3`.
 
-_**This project is not actively maintained anymore, only major blockers (like
-build issues) are fixed. It should still work, though.**_
+For rough upstream context only,
+[gnirehtet issue #520](https://github.com/Genymobile/gnirehtet/issues/520)
+reports about `80 Mbps` to PC and `130 Mbps` from PC on another user's setup running the original Gnirehtet.
 
+These are reference numbers, not a controlled apples-to-apples benchmark.
+Actual results depend on the Android device, ROM, runtime scheduling or
+performance state, USB or `adb` environment, and host environment, so other
+devices are not guaranteed to reach the same speeds.
 
-## Flavors
+This repository does not include the removed Rust relay. The tracked runtime
+path is based on the Android app in `app/` and the Java relay in `relay-java/`.
+See [LICENSE](LICENSE), [NOTICE](NOTICE), and
+[THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt) for licensing and
+attribution details.
 
-Two implementations of _Gnirehtet_ are available:
- - one in **Java**;
- - one in **Rust**.
+## Features
 
-
-### Which one to choose?
-
-Use the **Rust** implementation. The native binary consumes less CPU and memory,
-and does not require a _Java_ runtime environment.
-
-The relay server of _Gnirehtet_ was initially only implemented in Java. As a
-benefit, the same "binary" runs on every platform having _Java 8_ runtime
-installed. It is still maintained to provide a working alternative in case of
-problems with the Rust version.
-
+- Faster network throughput than upstream gnirehtet in the author's tested setup
+- Reverse tethering for Android over USB with `adb reverse`
+- Java-only relay implementation
+- Windows-only `windivert` relay path
+- One-click Windows launcher for relay + Android client startup
+- Included `GnirehtetFast.apk` for install or update when needed
 
 ## Requirements
 
-The Android application requires at least API 21 (Android 5.0).
-
-For the _Java_ version only, _Java 8_ (JRE) is required on your computer. On
-Debian-based distros, install the package `openjdk-8-jre`.
-
-### adb
-
-You need a recent version of [adb] (where `adb reverse` is implemented, it
-works with 1.0.36).
-
-It is available in the [Android SDK platform tools][platform-tools].
-
-On Debian-based distros, you can alternatively install the package
-`android-tools-adb`.
-
-On Windows, if you need `adb` only for this application, just download the
-[platform-tools][platform-tools-windows] and extract the following files to the
-_gnirehtet_ directory:
- - `adb.exe`
- - `AdbWinApi.dll`
- - `AdbWinUsbApi.dll`
-
-Make sure you [enabled adb debugging][enable-adb] on your device(s).
-
-[adb]: https://developer.android.com/studio/command-line/adb.html
-[enable-adb]: https://developer.android.com/studio/command-line/adb.html#Enabling
-[platform-tools]: https://developer.android.com/studio/releases/platform-tools.html
-[platform-tools-windows]: https://dl.google.com/android/repository/platform-tools-latest-windows.zip
-
-
-## Get the app
-
-### Homebrew
-
-If you use [Homebrew](https://brew.sh/), getting up and running is very quick.
-To install the Rust version:
-
-```
-brew install gnirehtet
-```
-
-### Download
-
-Download the [latest release][latest] in the flavor you want.
-
-[latest]: https://github.com/Genymobile/gnirehtet/releases/latest
-
-
-#### Rust
-
- - **Linux:** [`gnirehtet-rust-linux64-v2.5.1.zip`][direct-rust-linux64]  
-   (SHA-256: _dee55499ca4fef00ce2559c767d2d8130163736d43fdbce753e923e75309c275_)
- - **Windows:** [`gnirehtet-rust-win64-v2.5.1.zip`][direct-rust-win64]  
-   (SHA-256: _7f5b1063e7895182aa60def1437e50363c3758144088dcd079037bb7c3c46a1c_)
- - **MacOS:** [`gnirehtet-rust-macos64-v2.2.1.zip`][direct-rust-macos64]
-   _(old release)_  
-   (SHA-256: _902103e6497f995e1e9b92421be212559950cca4a8b557e1f0403769aee06fc8_)
-
-[direct-rust-linux64]: https://github.com/Genymobile/gnirehtet/releases/download/v2.5.1/gnirehtet-rust-linux64-v2.5.1.zip
-[direct-rust-win64]: https://github.com/Genymobile/gnirehtet/releases/download/v2.5.1/gnirehtet-rust-win64-v2.5.1.zip
-[direct-rust-macos64]: https://github.com/Genymobile/gnirehtet/releases/download/v2.2.1/gnirehtet-rust-macos64-v2.2.1.zip
-
-Then extract it.
-
-The Linux and MacOS archives contain:
- - `gnirehtet.apk`
- - `gnirehtet`
-
-The Windows archive contains:
- - `gnirehtet.apk`
- - `gnirehtet.exe`
- - `gnirehtet-run.cmd`
-
-
-#### Java
-
- - **All platforms:** [`gnirehtet-java-v2.5.1.zip`][direct-java]  
-   (SHA-256: _816748078fa6a304600a294a13338a06ac778bcc0e57b62d88328c7968ad2d3a_)
-
-[direct-java]: https://github.com/Genymobile/gnirehtet/releases/download/v2.5.1/gnirehtet-java-v2.5.1.zip
-
-Then extract it. The archive contains:
- - `gnirehtet.apk`
- - `gnirehtet.jar`
- - `gnirehtet`
- - `gnirehtet.cmd`
- - `gnirehtet-run.cmd`
-
-
-## Run (simple)
-
-_Note: On Windows, replace `./gnirehtet` by `gnirehtet` in the following
-commands._
-
-The application has no UI, and is intended to be controlled from the computer
-only.
-
-If you want to activate reverse tethering for exactly one device, just execute:
-
-    ./gnirehtet run
-
-Reverse tethering remains active until you press _Ctrl+C_.
-
-On Windows, for convenience, you can double-click on `gnirehtet-run.cmd`
-instead (it just executes `gnirehtet run`, without requiring to open a
-terminal).
-
-The very first start should open a popup to request permission:
-
-![request](assets/request.jpg)
-
-A "key" logo appears in the status bar whenever _Gnirehtet_ is active:
-
-![key](assets/key.png)
-
-Alternatively, you can enable reverse tethering for all connected devices
-(present and future) by calling:
-
-    ./gnirehtet autorun
-
-
-## Run
-
-You can execute the actions separately (it may be useful if you want to reverse
-tether several devices simultaneously).
-
-Start the relay server and keep it open:
-
-    ./gnirehtet relay
-
-Install the `apk` on your Android device:
-
-    ./gnirehtet install [serial]
-
-In another terminal, for each client, execute:
-
-    ./gnirehtet start [serial]
-
-To stop a client:
-
-    ./gnirehtet stop [serial]
-
-To reset the tunnel (useful to get the connection back when a device is
-unplugged and plugged back while gnirehtet is active):
-
-    ./gnirehtet tunnel [serial]
-
-The _serial_ parameter is required only if `adb devices` outputs more than one
-device.
-
-For advanced options, call `./gnirehtet` without arguments to get more details.
-
-
-## Run manually
-
-The `gnirehtet` program exposes a simple command-line interface that executes
-lower-level commands. You can call them manually instead.
-
-To start the relay server:
-
-    ./gnirehtet relay
-
-To install the apk:
-
-    adb install -r gnirehtet.apk
-
-To start a client:
-
-    adb reverse localabstract:gnirehtet tcp:31416
-    adb shell am start -a com.genymobile.gnirehtet.START \
-        -n com.genymobile.gnirehtet/.GnirehtetActivity
-
-To stop a client:
-
-    adb shell am start -a com.genymobile.gnirehtet.STOP \
-        -n com.genymobile.gnirehtet/.GnirehtetActivity
-
-
-## Environment variables
-
-`ADB` defines a custom path to the `adb` executable:
-
-```bash
-ADB=/path/to/my/adb ./gnirehtet run
+- Windows
+- A connected Android device with USB debugging enabled
+
+## Quick Start
+
+Before first run, prepare these local dependencies:
+
+- [Android SDK Platform-Tools](https://developer.android.google.cn/tools/releases/platform-tools)
+  and extract it under `platform-tools/` at the repository root
+- [WinDivert](https://github.com/basil00/WinDivert) and extract the required
+  files under `WinDivert/` at the repository root
+
+> [!WARNING]
+> WinDivert uses a Windows kernel driver. According to the official
+> [WinDivert documentation](https://github.com/basil00/WinDivert/wiki/WinDivert-Documentation),
+> the driver is installed on demand when the application calls
+> `WinDivertOpen()`, and the calling application must have Administrator
+> privileges. As with other packet-filtering drivers, this can carry system
+> stability risk. BSODs and driver conflicts have been reported in the
+> WinDivert issue tracker, for example
+> [#398](https://github.com/basil00/WinDivert/issues/398) and
+> [#90](https://github.com/basil00/WinDivert/issues/90). Please use it only if
+> you understand and accept that risk.
+
+- [Eclipse Temurin / OpenJDK 21](https://adoptium.net/temurin/releases?version=21&os=any&arch=any)
+  and extract a JRE or JDK under `Java/` at the repository root
+
+Example layout:
+
+```text
+GnirehtetFast/
+|-- platform-tools/
+|   |-- adb.exe
+|   `-- ...
+|-- WinDivert/
+|   |-- x64/
+|   `-- ...
+|-- Java/
+|   |-- bin/
+|   |-- conf/
+|   `-- ...
+|-- Run-GnirehtetFast.cmd
+`-- others...
 ```
 
-`GNIREHTET_APK` defines a custom path to `gnirehtet.apk`:
+`platform-tools/`, `Java/`, and `WinDivert/` are local-only directories. They
+are not included in the source repository or in the portable release zip for
+this fork.
 
-```bash
-GNIREHTET_APK=/usr/share/gnirehtet/gnirehtet.apk ./gnirehtet run
+If you only want to run [`Run-GnirehtetFast.cmd`](Run-GnirehtetFast.cmd), a JRE
+is usually enough. If you need to build the Gradle project or let the
+launcher rebuild the standalone relay, use a full JDK.
+
+The default user entrypoint is:
+
+```cmd
+Run-GnirehtetFast.cmd
 ```
 
+You can either double-click [`Run-GnirehtetFast.cmd`](Run-GnirehtetFast.cmd) or
+run it from `cmd`.
 
-## Why _gnirehtet_?
+What it does:
 
-    rev <<< tethering
+- If exactly one Android device is connected, it uses that device automatically.
+- If multiple devices are connected, it lists them as `1`, `2`, `3`, ... and
+  asks you to choose one.
+- It starts the Java relay and the Android client together.
+- It uses the root [`GnirehtetFast.apk`](GnirehtetFast.apk) if installation or
+  update is needed.
+- If the app is already installed and the version matches, startup continues
+  without reinstalling the app.
+- This fork installs under its own Android `applicationId`:
+  `io.github.nonenet.gnirehtetfast`.
+- If the upstream Genymobile app is still installed on the device, it remains a
+  separate package. This fork does not replace it automatically.
 
-(in _Bash_)
+After startup, approve the Android VPN permission dialog if Android asks for it.
 
+This launcher always starts the `windivert` path in this fork.
+Windows may ask for administrator permission through UAC before the relay
+starts. High-bitrate wired streaming in this fork is expected to use
+`windivert`.
+Detailed runtime logs are written to `logs/gnirehtetfast-*.log`.
+The launcher window only shows a short startup summary so that console
+behavior does not interfere with connectivity.
+This fork prefers the repository-local `platform-tools\adb.exe` and only
+falls back to `adb` from `PATH` if the local copy is missing.
+For public internet access, this fork is designed to work with
+Clash/Mihomo default-route TUN mode. It does not promise compatibility with
+system proxy mode or split-tunnel TUN routing.
 
-## Developers
+## Advanced Usage
 
-Read the [developers page].
+You can keep the same public entrypoint and pass parameters from `cmd`:
 
-[developers page]: DEVELOP.md
+Start with a custom WinDivert directory:
 
+```cmd
+Run-GnirehtetFast.cmd -WinDivertDir .\WinDivert\x64
+```
 
-## Licence
+If your WinDivert files are stored elsewhere, pass the matching directory with
+`-WinDivertDir`.
 
-    Copyright (C) 2017 Genymobile
+Start on a specific device:
 
-    Licensed under the Apache License, Version 2.0 (the "License");
-    you may not use this file except in compliance with the License.
-    You may obtain a copy of the License at
+```cmd
+Run-GnirehtetFast.cmd -Serial YOUR_DEVICE_SERIAL
+```
 
-        http://www.apache.org/licenses/LICENSE-2.0
+When more than one device is connected, pass `-Serial` or use
+`Run-GnirehtetFast.cmd` so you can choose by number.
 
-    Unless required by applicable law or agreed to in writing, software
-    distributed under the License is distributed on an "AS IS" BASIS,
-    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-    See the License for the specific language governing permissions and
-    limitations under the License.
+Start with custom DNS servers:
 
+```cmd
+Run-GnirehtetFast.cmd -DnsServers 223.5.5.5,119.29.29.29
+```
 
-## Articles
+Start with custom routes:
 
-- [Introducing “gnirehtet”, a reverse tethering tool for Android][medium-1] ([French version][blog-1])
-- [Gnirehtet 2: our reverse tethering tool for Android now available in Rust][medium-2]
-- [Gnirehtet rewritten in Rust][blog-2-en] ([French version][blog-2-fr])
+```cmd
+Run-GnirehtetFast.cmd -Routes 10.0.2.2/32
+```
 
-[medium-1]: https://medium.com/@rom1v/gnirehtet-reverse-tethering-android-2afacdbdaec7
-[blog-1]: https://blog.rom1v.com/2017/03/gnirehtet/
-[medium-2]: https://medium.com/genymobile/gnirehtet-2-our-reverse-tethering-tool-for-android-now-available-in-rust-999960483d5a
-[blog-2-en]: https://blog.rom1v.com/2017/09/gnirehtet-rewritten-in-rust/
-[blog-2-fr]: https://blog.rom1v.com/2017/09/gnirehtet-reecrit-en-rust/
+Start with a fixed outbound source IPv4:
+
+```cmd
+Run-GnirehtetFast.cmd -SourceIp 198.18.0.1
+```
+
+Start with a custom JRE or JDK:
+
+```cmd
+Run-GnirehtetFast.cmd -JavaHome .\Java
+```
+
+Enable 1-second UDP diagnostic summaries in the existing log file:
+
+```cmd
+Run-GnirehtetFast.cmd -UdpStats
+```
+
+Useful parameters:
+
+- `-WinDivertDir <path>`
+- `-Serial <device-serial>`
+- `-DnsServers <dns1,dns2,...>`
+- `-Routes <route1,route2,...>`
+- `-SourceIp <ipv4-address>`
+- `-UdpStats`
+- `-JavaHome <path>`
+
+For troubleshooting, check the log files under `logs/` first instead of
+expecting a live scrolling console window.
+If `-SourceIp` is specified, automatic Clash/Mihomo TUN source detection is
+disabled and the provided IPv4 address is used directly.
+If `-UdpStats` is specified, the relay writes one UDP summary line per second
+to the current log file so you can see whether drops happen at WinDivert,
+the PC tunnel socket, or the Android VPN writeback path.
+
+## Build
+
+For development builds:
+
+```powershell
+.\gradlew.bat build
+```
+
+This requires a working JDK in `JAVA_HOME` or in `PATH`.
+
+The launcher can build the standalone Java relay automatically if it is missing.
+
+## Repository Layout
+
+- `app/`: Android VPN client
+- `relay-java/`: Java relay implementation
+- `Run-GnirehtetFast.cmd`: primary Windows launcher
+- `GnirehtetFast.apk`: Android client APK used by the launcher when
+  installation or update is required
+
+## Release Boundary
+
+- The source repository does not include `platform-tools/`, `Java/`, or
+  `WinDivert/` for redistribution.
+- The GitHub portable release zip includes the launcher, APK, standalone Java
+  relay, and the JNA runtime jar needed by that relay.
+- The GitHub portable release zip does not include `platform-tools/`, `Java/`,
+  or `WinDivert/`.
+- Users are expected to download those dependencies separately from their
+  official sources and extract them to the documented local paths before
+  running this fork.
+
+## Notes
+
+- `10.0.2.2` maps to the Windows host `localhost` from the Android side.
+- This fork uses WinDivert as its only relay path.
+- Clash/Mihomo support currently targets default-route TUN mode only.
+- System proxy mode and split-tunnel TUN are out of scope for this fork.
+- The repository-local `GnirehtetFast.apk` is signed by this fork, not by the
+  upstream Genymobile release key.
+
+## Acknowledgements
+
+This fork builds on and benefits from several open-source projects:
+
+- [gnirehtet](https://github.com/Genymobile/gnirehtet) by Genymobile, the
+  upstream reverse-tethering project this fork is based on
+- [WinDivert](https://github.com/basil00/WinDivert), used for the Windows relay
+  path in this fork
+
+## License
+
+This project keeps the upstream Apache License 2.0 terms. See
+[LICENSE](LICENSE), [NOTICE](NOTICE), and
+[THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).

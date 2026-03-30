@@ -1,5 +1,8 @@
 /*
  * Copyright (C) 2017 Genymobile
+ * Copyright (C) 2026 GnirehtetFast contributors
+ *
+ * Modified for the GnirehtetFast fork.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,6 +26,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 @SuppressWarnings("checkstyle:MagicNumber")
 public class TestIPPacketOutputSteam {
@@ -100,5 +105,75 @@ public class TestIPPacketOutputSteam {
         pos.write(rawPackets, 70, 26);
         Assert.assertEquals("Exactly 3 packets should have been written", 96, cos.size());
         Assert.assertEquals("Packets should be written individually to the target", 3, cos.packetCount);
+    }
+
+    @Test
+    public void testPendingPrefixThenFullPacketsAndPartialTail() throws IOException {
+        class CapturingOutputStream extends ByteArrayOutputStream {
+            private int packetCount;
+
+            @Override
+            public void write(byte[] b, int off, int len) {
+                super.write(b, off, len);
+                ++packetCount;
+            }
+        }
+        CapturingOutputStream cos = new CapturingOutputStream();
+        IPPacketOutputStream pos = new IPPacketOutputStream(cos);
+
+        ByteBuffer buffer = ByteBuffer.allocate(3 * 32);
+        for (int i = 0; i < 3; ++i) {
+            writeMockPacketTo(buffer);
+        }
+        byte[] rawPackets = buffer.array();
+
+        pos.write(rawPackets, 0, 8);
+        Assert.assertEquals(0, cos.size());
+        Assert.assertEquals(0, cos.packetCount);
+
+        pos.write(rawPackets, 8, 72);
+        Assert.assertEquals(64, cos.size());
+        Assert.assertEquals(2, cos.packetCount);
+
+        pos.write(rawPackets, 80, 16);
+        Assert.assertEquals(96, cos.size());
+        Assert.assertEquals(3, cos.packetCount);
+    }
+
+    @Test
+    public void testPacketObserver() throws IOException {
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        AtomicInteger identifiedPackets = new AtomicInteger();
+        AtomicInteger writtenPackets = new AtomicInteger();
+        AtomicInteger lastProtocol = new AtomicInteger();
+        AtomicInteger lastLength = new AtomicInteger();
+        AtomicLong lastDuration = new AtomicLong();
+
+        IPPacketOutputStream.PacketObserver observer = new IPPacketOutputStream.PacketObserver() {
+            @Override
+            public void onPacketIdentified(int protocol, int packetLength) {
+                identifiedPackets.incrementAndGet();
+                lastProtocol.set(protocol);
+                lastLength.set(packetLength);
+            }
+
+            @Override
+            public void onPacketWritten(int protocol, int packetLength, long durationNs) {
+                writtenPackets.incrementAndGet();
+                lastProtocol.set(protocol);
+                lastLength.set(packetLength);
+                lastDuration.set(durationNs);
+            }
+        };
+        IPPacketOutputStream pos = new IPPacketOutputStream(bos, observer);
+
+        byte[] rawPacket = createMockPacket().array();
+        pos.write(rawPacket, 0, rawPacket.length);
+
+        Assert.assertEquals(1, identifiedPackets.get());
+        Assert.assertEquals(1, writtenPackets.get());
+        Assert.assertEquals(17, lastProtocol.get());
+        Assert.assertEquals(rawPacket.length, lastLength.get());
+        Assert.assertTrue(lastDuration.get() >= 0);
     }
 }

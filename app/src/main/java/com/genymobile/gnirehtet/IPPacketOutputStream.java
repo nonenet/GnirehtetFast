@@ -1,5 +1,8 @@
 /*
  * Copyright (C) 2017 Genymobile
+ * Copyright (C) 2026 GnirehtetFast contributors
+ *
+ * Modified for the GnirehtetFast fork.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,13 +34,21 @@ public class IPPacketOutputStream extends OutputStream {
     private static final String TAG = IPPacketOutputStream.class.getSimpleName();
 
     private static final int MAX_IP_PACKET_LENGTH = 1 << 16; // packet length is stored on 16 bits
+    private static final int IPV4_PROTOCOL_OFFSET = 9;
 
     private final OutputStream target;
+    private final PacketObserver observer;
     // must always accept 1 full packet + any partial packet
-    private final ByteBuffer buffer = ByteBuffer.allocate(2 * MAX_IP_PACKET_LENGTH);
+    private final byte[] pending = new byte[2 * MAX_IP_PACKET_LENGTH];
+    private int pendingLength;
 
     public IPPacketOutputStream(OutputStream target) {
+        this(target, PacketObserver.NO_OP);
+    }
+
+    public IPPacketOutputStream(OutputStream target, PacketObserver observer) {
         this.target = target;
+        this.observer = observer == null ? PacketObserver.NO_OP : observer;
     }
 
     @Override
@@ -55,57 +66,122 @@ public class IPPacketOutputStream extends OutputStream {
         if (len > MAX_IP_PACKET_LENGTH) {
             throw new IOException("IPPacketOutputStream does not support writing more than one packet at a time");
         }
-        // by design, the buffer must always have enough space for one packet
-        if (BuildConfig.DEBUG && len > buffer.remaining()) {
-            Log.e(TAG, len  + " must be <= than " + buffer.remaining());
-            Log.e(TAG, buffer.toString());
-            throw new AssertionError("Buffer is unexpectedly full");
+
+        if (pendingLength > 0) {
+            appendToPending(b, off, len);
+            processPending();
+            return;
         }
-        buffer.put(b, off, len);
-        buffer.flip();
-        sink();
-        buffer.compact();
+
+        processInput(b, off, len);
     }
 
     @Override
     public void write(int b) throws IOException {
-        if (!buffer.hasRemaining()) {
+        if (pendingLength >= pending.length) {
             throw new IOException("IPPacketOutputStream buffer is full");
         }
-        buffer.put((byte) b);
-        buffer.flip();
-        sink();
-        buffer.compact();
+        pending[pendingLength++] = (byte) b;
+        processPending();
     }
 
-    private void sink() throws IOException {
-        // sink all packets
-        while (sinkPacket()) {
-            // continue
+    private void processInput(byte[] source, int offset, int length) throws IOException {
+        int end = offset + length;
+        while (offset < end) {
+            int packetLength = readPacketLength(source, offset, end - offset);
+            if (packetLength == -1) {
+                stashPending(source, offset, end - offset);
+                return;
+            }
+
+            if (packetLength > end - offset) {
+                stashPending(source, offset, end - offset);
+                return;
+            }
+
+            int protocol = readPacketProtocol(source, offset, end - offset);
+            observer.onPacketIdentified(protocol, packetLength);
+            long startNs = System.nanoTime();
+            target.write(source, offset, packetLength);
+            observer.onPacketWritten(protocol, packetLength, System.nanoTime() - startNs);
+            offset += packetLength;
         }
     }
 
-    private boolean sinkPacket() throws IOException {
-        int version = readPacketVersion(buffer);
+    private void processPending() throws IOException {
+        int consumed = 0;
+        while (consumed < pendingLength) {
+            int packetLength = readPacketLength(pending, consumed, pendingLength - consumed);
+            if (packetLength == -1 || packetLength > pendingLength - consumed) {
+                break;
+            }
+
+            int protocol = readPacketProtocol(pending, consumed, pendingLength - consumed);
+            observer.onPacketIdentified(protocol, packetLength);
+            long startNs = System.nanoTime();
+            target.write(pending, consumed, packetLength);
+            observer.onPacketWritten(protocol, packetLength, System.nanoTime() - startNs);
+            consumed += packetLength;
+        }
+
+        if (consumed == 0) {
+            return;
+        }
+
+        int remaining = pendingLength - consumed;
+        if (remaining > 0) {
+            System.arraycopy(pending, consumed, pending, 0, remaining);
+        }
+        pendingLength = remaining;
+    }
+
+    private void appendToPending(byte[] source, int offset, int length) throws IOException {
+        if (pendingLength + length > pending.length) {
+            if (BuildConfig.DEBUG) {
+                Log.e(TAG, length + " must be <= than " + (pending.length - pendingLength));
+                Log.e(TAG, "pendingLength=" + pendingLength + ", capacity=" + pending.length);
+                throw new AssertionError("Buffer is unexpectedly full");
+            }
+            throw new IOException("IPPacketOutputStream buffer is full");
+        }
+        System.arraycopy(source, offset, pending, pendingLength, length);
+        pendingLength += length;
+    }
+
+    private void stashPending(byte[] source, int offset, int length) throws IOException {
+        if (length == 0) {
+            return;
+        }
+        appendToPending(source, offset, length);
+    }
+
+    private static int readPacketLength(byte[] data, int offset, int available) throws IOException {
+        int version = readPacketVersion(data, offset, available);
         if (version == -1) {
-            // no packet at all
-            return false;
+            return -1;
         }
         if (version != 4) {
             Log.e(TAG, "Unsupported packet received, IP version is:" + version);
-            Log.d(TAG, "Clearing buffer");
-            buffer.clear();
-            return false;
+            throw new IOException("Unsupported IP version: " + version);
         }
-        int packetLength = readPacketLength(buffer);
-        if (packetLength == -1 || packetLength > buffer.remaining()) {
-            // no packet
-            return false;
+        if (available < 4) {
+            return -1;
         }
+        return ((data[offset + 2] & 0xff) << 8) | (data[offset + 3] & 0xff);
+    }
 
-        target.write(buffer.array(), buffer.arrayOffset() + buffer.position(), packetLength);
-        buffer.position(buffer.position() + packetLength);
-        return true;
+    private static int readPacketVersion(byte[] data, int offset, int available) {
+        if (available <= 0) {
+            return -1;
+        }
+        return (data[offset] & 0xf0) >> 4;
+    }
+
+    private static int readPacketProtocol(byte[] data, int offset, int available) {
+        if (available < IPV4_PROTOCOL_OFFSET + 1) {
+            return -1;
+        }
+        return data[offset + IPV4_PROTOCOL_OFFSET] & 0xff;
     }
 
     /**
@@ -137,5 +213,30 @@ public class IPPacketOutputStream extends OutputStream {
         }
         // packet length is 16 bits starting at offset 2
         return Binary.unsigned(buffer.getShort(buffer.position() + 2));
+    }
+
+    public static int readPacketProtocol(ByteBuffer buffer) {
+        if (buffer.limit() < buffer.position() + IPV4_PROTOCOL_OFFSET + 1) {
+            return -1;
+        }
+        return Binary.unsigned(buffer.get(buffer.position() + IPV4_PROTOCOL_OFFSET));
+    }
+
+    interface PacketObserver {
+        PacketObserver NO_OP = new PacketObserver() {
+            @Override
+            public void onPacketIdentified(int protocol, int packetLength) {
+                // no-op
+            }
+
+            @Override
+            public void onPacketWritten(int protocol, int packetLength, long durationNs) {
+                // no-op
+            }
+        };
+
+        void onPacketIdentified(int protocol, int packetLength);
+
+        void onPacketWritten(int protocol, int packetLength, long durationNs);
     }
 }

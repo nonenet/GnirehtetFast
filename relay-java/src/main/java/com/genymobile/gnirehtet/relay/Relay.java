@@ -1,5 +1,8 @@
 /*
  * Copyright (C) 2017 Genymobile
+ * Copyright (C) 2026 GnirehtetFast contributors
+ *
+ * Modified for the GnirehtetFast fork.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -35,13 +38,14 @@ public class Relay {
 
     public void run() throws IOException {
         Selector selector = Selector.open();
+        WinDivertEngine winDivert = new WinDivertEngine(port);
 
         // will register the socket on the selector
-        TunnelServer tunnelServer = new TunnelServer(port, selector);
+        TunnelServer tunnelServer = new TunnelServer(port, selector, winDivert);
 
-        Log.i(TAG, "Relay server started");
+        Log.i(TAG, "Relay server started with WinDivert");
 
-        long nextCleaningDeadline = System.currentTimeMillis() + UDPConnection.IDLE_TIMEOUT;
+        long nextCleaningDeadline = System.currentTimeMillis() + CLEANING_INTERVAL;
         while (true) {
             long timeout = Math.max(0, nextCleaningDeadline - System.currentTimeMillis());
             selector.select(timeout);

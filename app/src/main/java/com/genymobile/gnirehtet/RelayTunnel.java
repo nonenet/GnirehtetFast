@@ -1,5 +1,8 @@
 /*
  * Copyright (C) 2017 Genymobile
+ * Copyright (C) 2026 GnirehtetFast contributors
+ *
+ * Modified for the GnirehtetFast fork.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -47,6 +50,7 @@ public final class RelayTunnel implements Tunnel {
 
     public void connect() throws IOException {
         localSocket.connect(new LocalSocketAddress(LOCAL_ABSTRACT_NAME));
+        logSocketBuffers();
         readClientId(localSocket.getInputStream());
     }
 
@@ -88,6 +92,14 @@ public final class RelayTunnel implements Tunnel {
             Log.v(TAG, "Receiving packet: " + Binary.buildPacketString(packet, r));
         }
         return r;
+    }
+
+    private void logSocketBuffers() {
+        try {
+            Log.i(TAG, "LocalSocket buffers: recv=" + localSocket.getReceiveBufferSize() + " send=" + localSocket.getSendBufferSize());
+        } catch (IOException e) {
+            Log.w(TAG, "Cannot query LocalSocket buffer sizes", e);
+        }
     }
 
     @Override

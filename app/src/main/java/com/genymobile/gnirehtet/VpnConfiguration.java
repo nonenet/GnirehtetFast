@@ -1,5 +1,8 @@
 /*
  * Copyright (C) 2017 Genymobile
+ * Copyright (C) 2026 GnirehtetFast contributors
+ *
+ * Modified for the GnirehtetFast fork.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,15 +29,22 @@ public class VpnConfiguration implements Parcelable {
 
     private final InetAddress[] dnsServers;
     private final CIDR[] routes;
+    private final boolean udpStatsEnabled;
 
     public VpnConfiguration() {
         this.dnsServers = new InetAddress[0];
         this.routes = new CIDR[0];
+        this.udpStatsEnabled = false;
     }
 
     public VpnConfiguration(InetAddress[] dnsServers, CIDR[] routes) {
+        this(dnsServers, routes, false);
+    }
+
+    public VpnConfiguration(InetAddress[] dnsServers, CIDR[] routes, boolean udpStatsEnabled) {
         this.dnsServers = dnsServers;
         this.routes = routes;
+        this.udpStatsEnabled = udpStatsEnabled;
     }
 
     private VpnConfiguration(Parcel source) {
@@ -48,6 +58,7 @@ public class VpnConfiguration implements Parcelable {
             throw new AssertionError("Invalid address", e);
         }
         routes = source.createTypedArray(CIDR.CREATOR);
+        udpStatsEnabled = source.readByte() != 0;
     }
 
     public InetAddress[] getDnsServers() {
@@ -58,6 +69,10 @@ public class VpnConfiguration implements Parcelable {
         return routes;
     }
 
+    public boolean isUdpStatsEnabled() {
+        return udpStatsEnabled;
+    }
+
     @Override
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeInt(dnsServers.length);
@@ -65,6 +80,7 @@ public class VpnConfiguration implements Parcelable {
             dest.writeByteArray(addr.getAddress());
         }
         dest.writeTypedArray(routes, 0);
+        dest.writeByte((byte) (udpStatsEnabled ? 1 : 0));
     }
 
     @Override

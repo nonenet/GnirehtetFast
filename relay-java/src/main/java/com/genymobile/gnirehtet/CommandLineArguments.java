@@ -1,5 +1,8 @@
 /*
  * Copyright (C) 2017 Genymobile
+ * Copyright (C) 2026 GnirehtetFast contributors
+ *
+ * Modified for the GnirehtetFast fork.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +30,7 @@ public class CommandLineArguments {
     public static final int PARAM_DNS_SERVER = 1 << 1;
     public static final int PARAM_ROUTES = 1 << 2;
     public static final int PARAM_PORT = 1 << 3;
+    public static final int PARAM_UDP_STATS = 1 << 4;
 
     public static final int DEFAULT_PORT = 31416;
 
@@ -34,12 +38,22 @@ public class CommandLineArguments {
     private String serial;
     private String dnsServers;
     private String routes;
+    private boolean udpStats;
 
     public static CommandLineArguments parse(int acceptedParameters, String... args) {
         CommandLineArguments arguments = new CommandLineArguments();
         for (int i = 0; i < args.length; ++i) {
             String arg = args[i];
-            if ((acceptedParameters & PARAM_DNS_SERVER) != 0 && "-d".equals(arg)) {
+            if ((acceptedParameters & PARAM_SERIAL) != 0 && ("-s".equals(arg) || "--serial".equals(arg))) {
+                if (arguments.serial != null) {
+                    throw new IllegalArgumentException("Serial already set");
+                }
+                if (i == args.length - 1) {
+                    throw new IllegalArgumentException("Missing " + arg + " parameter");
+                }
+                arguments.serial = args[i + 1];
+                ++i;
+            } else if ((acceptedParameters & PARAM_DNS_SERVER) != 0 && "-d".equals(arg)) {
                 if (arguments.dnsServers != null) {
                     throw new IllegalArgumentException("DNS servers already set");
                 }
@@ -69,6 +83,11 @@ public class CommandLineArguments {
                     throw new IllegalArgumentException("Invalid port: " + arguments.port);
                 }
                 ++i;
+            } else if ((acceptedParameters & PARAM_UDP_STATS) != 0 && "--udp-stats".equals(arg)) {
+                if (arguments.udpStats) {
+                    throw new IllegalArgumentException("UDP stats already enabled");
+                }
+                arguments.udpStats = true;
             } else if ((acceptedParameters & PARAM_SERIAL) != 0 && arguments.serial == null) {
                 arguments.serial = arg;
             } else {
@@ -95,5 +114,9 @@ public class CommandLineArguments {
 
     public int getPort() {
         return port;
+    }
+
+    public boolean isUdpStatsEnabled() {
+        return udpStats;
     }
 }

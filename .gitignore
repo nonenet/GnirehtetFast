@@ -1,5 +1,47 @@
+# Modified for the GnirehtetFast fork.
+# Original work Copyright (C) 2017 Genymobile.
+# Additional modifications Copyright (C) 2026 GnirehtetFast contributors.
+
+# Build outputs
 build/
+**/build/
 .gradle/
+out/
+bin/
+*.class
+dist/
+
+# IDE and editor files
 .idea/
+.vscode/
 *.iml
+.project
+.classpath
+.settings/
+
+# Local machine configuration
 /local.properties
+local.properties
+
+# Bundled local runtimes and native binaries
+Java/
+WinDivert/
+
+# Benchmark artifacts and runtime logs
+benchmark-logs/
+logs/
+*.log
+
+# OS-generated files
+.DS_Store
+Thumbs.db
+
+/*.md
+!README.md
+!DEVELOP.md
+
+/*.ps1
+!GnirehtetFast.ps1
+!build-relay-java.ps1
+
+platform-tools/
