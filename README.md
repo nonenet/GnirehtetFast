@@ -5,7 +5,7 @@ reverse tethering Android devices over `adb`. It keeps the Android VPN client
 and the Java relay. This project is not affiliated with, endorsed by, or maintained by
 Genymobile.
 
-This fork supports Windows hosts only.
+_**Only supports sharing network from Windows to Android.**_
 
 In my own current Windows host + Android device tests, this fork has
 reached
